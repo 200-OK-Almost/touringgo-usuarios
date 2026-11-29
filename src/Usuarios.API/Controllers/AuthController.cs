@@ -78,25 +78,62 @@ namespace Usuarios.API.Controllers
                 Nombre = principal.FindFirstValue(ClaimTypes.GivenName)
             };
 
+            //var response = await _authService.LoginWithGoogleAsync(dto);
+
+            //var cookieOptions = new CookieOptions
+            //{
+            //    HttpOnly = true,
+            //    Secure = !_environment.IsDevelopment(),
+            //    SameSite = SameSiteMode.Lax,
+            //    Expires = response.ExpiresAt,
+            //    Path = "/"
+            //};
+
+            //Response.Cookies.Append("access_token", response.AccessToken, cookieOptions);
+
+            //string frontendUrl = _configuration["Frontend:BaseUrl"] 
+            //                    ?? throw new InvalidOperationException("Frontend:BaseUrl is not configured.");
+
+            //string redirectUrl = $"{frontendUrl.TrimEnd('/')}/auth/callback";
+
+            //return Redirect(redirectUrl);
             var response = await _authService.LoginWithGoogleAsync(dto);
 
-            var cookieOptions = new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = !_environment.IsDevelopment(),
-                SameSite = SameSiteMode.Lax,
-                Expires = response.ExpiresAt,
-                Path = "/"
-            };
+            SetAuthCookies(response);
 
-            Response.Cookies.Append("access_token", response.AccessToken, cookieOptions);
+            string frontendUrl = _configuration["Frontend:BaseUrl"]
+                ?? throw new InvalidOperationException(
+                    "Frontend:BaseUrl is not configured."
+                );
 
-            string frontendUrl = _configuration["Frontend:BaseUrl"] 
-                                ?? throw new InvalidOperationException("Frontend:BaseUrl is not configured.");
-
-            string redirectUrl = $"{frontendUrl.TrimEnd('/')}/auth/callback";
+            string redirectUrl =
+                $"{frontendUrl.TrimEnd('/')}/auth/callback";
 
             return Redirect(redirectUrl);
+        }
+
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh()
+        {
+            if (!Request.Cookies.TryGetValue(
+                "refresh_token",
+                out var refreshToken
+            ) || string.IsNullOrWhiteSpace(refreshToken))
+            {
+                return Unauthorized();
+            }
+
+            var response = await _authService.RefreshAsync(refreshToken);
+
+            if (response is null)
+            {
+                ClearAuthCookies();
+                return Unauthorized();
+            }
+
+            SetAuthCookies(response);
+
+            return NoContent();
         }
 
         /// <summary>
@@ -124,17 +161,57 @@ namespace Usuarios.API.Controllers
         /// Cierra la sesión eliminando la cookie HttpOnly.
         /// </summary>
         [HttpPost("logout")]
-        public IActionResult Logout()
+        public async Task<IActionResult> Logout()
         {
-            Response.Cookies.Delete("access_token", new CookieOptions
+            Request.Cookies.TryGetValue(
+                "refresh_token",
+                out var refreshToken
+            );
+
+            await _authService.RevokeRefreshTokenAsync(refreshToken);
+
+            ClearAuthCookies();
+
+            return NoContent();
+        }
+        /// --- Helpers ---
+        private CookieOptions CreateCookieOptions(DateTimeOffset expiresAt)
+        {
+            return new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = !_environment.IsDevelopment(),
+                SameSite = SameSiteMode.Lax,
+                Expires = expiresAt,
+                Path = "/"
+            };
+        }
+        private void SetAuthCookies(AuthTokensDTO tokens)
+        {
+            Response.Cookies.Append(
+                "access_token",
+                tokens.AccessToken,
+                CreateCookieOptions(tokens.ExpiresAt)
+            );
+
+            Response.Cookies.Append(
+                "refresh_token",
+                tokens.RefreshToken,
+                CreateCookieOptions(tokens.RefreshTokenExpiresAt)
+            );
+        }
+        private void ClearAuthCookies()
+        {
+            var options = new CookieOptions
             {
                 HttpOnly = true,
                 Secure = !_environment.IsDevelopment(),
                 SameSite = SameSiteMode.Lax,
                 Path = "/"
-            });
+            };
 
-            return NoContent();
+            Response.Cookies.Delete("access_token", options);
+            Response.Cookies.Delete("refresh_token", options);
         }
     }
 }
