@@ -13,6 +13,8 @@ services:
       Jwt__Issuer: TouringGo.Usuarios
       Jwt__Audience: TouringGo
       Jwt__ExpirationMinutes: "1440"
+      Jwt__RefreshTokenExpirationDays: "7"
+
       Frontend__BaseUrl: "${FRONTEND_BASE_URL:-http://localhost:5173}"
       
       ASPNETCORE_ENVIRONMENT: Development

@@ -15,6 +15,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<PreferenciasUsuario> PreferenciasUsuarios { get; set; }
     public DbSet<PreferenciasCategoria> PreferenciasCategorias { get; set; }
     public DbSet<RestriccionesUsuario> RestriccionesUsuarios { get; set; }
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,6 +40,28 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<PreferenciasCategoria>()
             .HasIndex(pc => new { pc.PreferenciasUsuarioId, pc.CategoriaCodigo })
             .IsUnique();
+
+
+        // configuracicón de refresh token
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(rt => rt.Id);
+
+            entity.HasIndex(rt => rt.TokenHash)
+                .IsUnique();
+
+            entity.HasOne(rt => rt.Usuario)
+                .WithMany()
+                .HasForeignKey(rt => rt.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.Property(rt => rt.TokenHash)
+                .HasMaxLength(64)
+                .IsRequired();
+
+            entity.Property(rt => rt.ReplacedByTokenHash)
+                .HasMaxLength(64);
+        });
 
         // Carga de datos de prueba
         modelBuilder.Seed();

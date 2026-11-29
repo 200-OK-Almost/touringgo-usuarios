@@ -25,6 +25,11 @@ public static class DependencyInjection
         services.AddScoped<IRestriccionesRepository, RestriccionesRepository>();
         services.AddScoped<ITokenService, JwtTokenService>();
 
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<ITokenService, JwtTokenService>();
+
+
         return services;
     }
 }
